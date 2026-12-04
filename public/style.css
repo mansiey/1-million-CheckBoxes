@@ -1,0 +1,70 @@
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    background-color: black;
+    color: wheat;
+    font-family: Arial, sans-serif;
+    padding: 30px 20px;
+}
+
+/* Headings */
+
+h1 {
+    text-align: center;
+    font-size: 42px;
+    margin-bottom: 12px;
+}
+
+h3 {
+    text-align: center;
+    font-size: 26px;
+    font-weight: normal;
+    margin-bottom: 30px;
+}
+
+/* Checkbox Container */
+
+#container {
+    width: 90%;
+    max-width: 1100px;
+    height: 65vh;
+
+    margin: 0 auto;
+    padding: 20px;
+
+    border: 2px solid wheat;
+    border-radius: 16px;
+
+    display: flex;
+    flex-wrap: wrap;
+    align-content: flex-start;
+    gap: 12px;
+
+    overflow-y: auto;
+}
+
+/* Individual Checkboxes */
+
+input[type="checkbox"] {
+    appearance: none;
+    -webkit-appearance: none;
+
+    width: 22px;
+    height: 22px;
+
+    border: 2px solid wheat;
+    border-radius: 5px;
+
+    background-color: black;
+    cursor: pointer;
+
+    flex-shrink: 0;
+}
+
+input[type="checkbox"]:checked {
+    background-color: wheat;
+}
