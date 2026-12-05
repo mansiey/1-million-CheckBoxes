@@ -4,6 +4,7 @@ import path from 'path';
 import express from 'express';
 import { Server } from 'socket.io';
 
+import { publisher, subscriber } from './redis-connection.js';
 
 const CHECKBOX_SIZE = 100;
 
@@ -26,10 +27,13 @@ async function main(){
     io.on('connection', (socket) => {
         console.log('socket connected', {id: socket.id});
 
-        socket.on('client: CheckBox: Change', (data) => {
+        socket.on('client: CheckBox: Change', async (data) => {
             console.log(`[Socket:${socket.id}]:'client: CheckBox: Change'`, data);  
-            io.emit('server: CheckBox: Change', data);    
-            state.CheckBoxes[data.index] = data.checked;
+            // io.emit('server: CheckBox: Change', data);    
+            // state.CheckBoxes[data.index] = data.checked;
+
+            //now instead of emitting the data to the user i want to publish it to the redis
+            await publisher.publish('internal-server: CheckBox: Change', JSON.stringify(data));
         });
     })
 
