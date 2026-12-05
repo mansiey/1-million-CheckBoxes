@@ -4,6 +4,7 @@ import path from 'path';
 import express from 'express';
 import { Server } from 'socket.io';
 
+
 const CHECKBOX_SIZE = 100;
 
 const state = {
@@ -28,6 +29,7 @@ async function main(){
         socket.on('client: CheckBox: Change', (data) => {
             console.log(`[Socket:${socket.id}]:'client: CheckBox: Change'`, data);  
             io.emit('server: CheckBox: Change', data);    
+            state.CheckBoxes[data.index] = data.checked;
         });
     })
 
