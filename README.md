@@ -1,226 +1,97 @@
 # Million Checkboxes
 
-A real-time collaborative checkbox application built with Node.js, Express, Socket.IO, and Redis.
+A real-time collaborative checkbox application built using Node.js, Express, Socket.IO, and Redis.
 
-The application allows multiple users to interact with shared checkboxes in real time. Changes made by one user are synchronized across multiple browser clients and backend server instances using WebSockets and Redis Pub/Sub.
+The application allows multiple users to interact with shared checkboxes, with changes synchronized across connected clients in real time.
 
 ## Features
 
-- **Real-time Updates:** Checkbox changes are instantly broadcast to connected clients using Socket.IO.
-- **Shared State Persistence:** Redis stores the checkbox state so that newly started server instances can retrieve existing data.
-- **Multi-Server Synchronization:** Redis Pub/Sub enables multiple Node.js server instances to communicate and synchronize updates.
-- **Dynamic Checkbox Rendering:** Checkbox elements are generated dynamically based on the state received from the backend.
-- **Scalable Architecture:** Separates client-server communication from inter-server communication.
+- **Real-time synchronization:** Checkbox changes are broadcast to connected clients using Socket.IO.
+- **Redis Pub/Sub:** Redis Pub/Sub distributes checkbox updates across connected backend instances.
+- **Shared state management:** Redis stores the checkbox state, allowing multiple backend instances to access shared application data.
+- **Rate Limiting:** Redis-backed rate limiting restricts how frequently a client can modify checkboxes.
+- **Automatic Key Expiration:** Redis TTL automatically expires rate-limit keys after the configured cooldown period.
+- **Connection Management:** Socket.IO manages client connections and disconnections.
 
 ## Tech Stack
 
-| Technology | Purpose |
-|---|---|
-| Node.js | JavaScript runtime for the backend |
-| Express.js | HTTP server and API endpoints |
-| Socket.IO | Real-time bidirectional communication |
-| Redis / Valkey | Shared state storage |
-| Redis Pub/Sub | Communication between backend instances |
-| ioredis | Redis client for Node.js |
-| Docker | Running the Redis-compatible service |
-| HTML, CSS, JavaScript | Frontend |
+- **Backend:** Node.js, Express.js
+- **Real-time Communication:** Socket.IO
+- **In-memory Data Store:** Redis
+- **Messaging:** Redis Pub/Sub
+- **Frontend:** HTML, CSS, JavaScript
 
 ## Architecture
 
-The application uses two communication layers:
+The application uses Redis for shared state management and cross-server communication.
 
-1. **Socket.IO:** Handles real-time communication between browsers and their connected backend server.
-2. **Redis Pub/Sub:** Handles communication between multiple backend server instances.
+### 1. Client-Server Communication
 
-Redis also acts as the shared storage layer for checkbox state.
+Socket.IO establishes persistent connections between browsers and the backend servers.
 
-### System Architecture
+When a user changes a checkbox, the browser emits an event:
 
-```text
-                  Browser Clients
-                 /              \
-                /                \
-          Socket.IO           Socket.IO
-              |                   |
-              v                   v
-        Node Server 1        Node Server 2
-              |                   |
-              +---------+---------+
-                        |
-                  Redis / Valkey
-                        |
-             +----------+----------+
-             |                     |
-        State Storage         Redis Pub/Sub
-```
+`client: CheckBox: Change`
 
-### How It Works
+The backend processes the request and updates the shared checkbox state in Redis.
 
-**1. Initial Connection**
+### 2. Redis Pub/Sub
 
-- A browser connects to a Node.js server using Socket.IO.
-- The frontend requests the existing checkbox state through the `/checkboxes` API.
-- The backend retrieves the saved state from Redis.
-- The frontend dynamically renders the checkboxes.
+After successfully updating the checkbox state, the backend publishes the change to a Redis channel.
 
-**2. Checkbox Update**
+Other backend instances subscribe to the same channel and broadcast the received update to their connected clients.
 
-When a user changes a checkbox:
+This allows checkbox changes to synchronize across multiple backend instances.
 
-- The frontend emits a Socket.IO event containing the checkbox index and its new value.
-- The backend retrieves the existing checkbox state from Redis.
-- It updates the corresponding checkbox value.
-- The updated state is saved back to Redis.
-- The backend publishes the checkbox change through Redis Pub/Sub.
+### 3. Redis-Based Rate Limiting
 
-**3. Real-Time Synchronization**
+The application implements a 2-second cooldown for checkbox modifications.
 
-- All subscribed backend instances receive the published Redis message.
-- Each backend instance broadcasts the update to its connected browser clients using Socket.IO.
-- Connected browsers update the corresponding checkbox without refreshing the page.
+Each Socket.IO connection has an associated Redis key:
 
-**4. New Server Instance**
+`rate-limit:<socket-id>`
 
-When a new backend instance starts:
+The backend checks the previous operation timestamp before accepting a new request.
 
-- It connects to the same Redis instance.
-- It subscribes to the Redis Pub/Sub channel.
-- When a browser connects, the backend retrieves the existing checkbox state from Redis.
-- The frontend renders the existing state instead of starting with empty checkboxes.
+Redis automatically expires the rate-limit key after the configured cooldown period using TTL.
 
-## Project Structure
+Requests exceeding the cooldown are rejected, and the frontend receives an error event.
 
-```text
-million-checkboxes/
-│
-├── public/
-│   ├── index.html
-│   └── style.css
-│
-├── index.js
-├── redis-connection.js
-├── docker-compose.yml
-├── package.json
-├── package-lock.json
-└── README.md
-```
+### 4. Shared Checkbox State
 
-## Getting Started
+The checkbox state is stored in Redis as a serialized array.
 
-### Prerequisites
+This allows multiple backend instances to access the same checkbox state rather than maintaining separate local copies.
 
-Make sure you have the following installed:
+## Application Flow
 
-- Node.js
-- npm
-- Docker Desktop
-- Git
+1. A browser establishes a Socket.IO connection with the backend.
+2. The frontend retrieves the existing checkbox state through the `/checkboxes` endpoint.
+3. A user interacts with a checkbox.
+4. The frontend emits a Socket.IO event.
+5. The backend checks the Redis-based rate limiter.
+6. If accepted, the backend updates the checkbox state in Redis.
+7. The backend publishes the change through Redis Pub/Sub.
+8. Subscribed backend instances broadcast the update to their connected browsers.
+9. If rejected, the backend sends an error event to the requesting client.
 
-### 1. Clone the Repository
+## Rate Limiting Behavior
 
-```bash
-git clone <your-repository-url>
-```
+The current implementation applies a 2-second cooldown per Socket.IO connection.
 
-Navigate into the project directory:
+- First request: Accepted.
+- Subsequent request within 2 seconds: Rejected.
+- After 2 seconds: A new request is accepted.
 
-```bash
-cd million-checkboxes
-```
+Rate-limit keys are automatically removed through Redis expiration.
 
-### 2. Install Dependencies
-
-```bash
-npm install
-```
-
-### 3. Start Redis / Valkey
-
-Start the Redis-compatible service using Docker Compose:
-
-```bash
-docker compose up -d
-```
-
-Make sure the service is accessible on port `6379`.
-
-### 4. Start the Backend Server
-
-```bash
-node index.js
-```
-
-By default, the application runs on port `8000`.
-
-Open:
-
-```text
-http://localhost:8000
-```
-
-### 5. Run Multiple Server Instances
-
-To test synchronization across multiple backend instances, open separate terminals.
-
-**Terminal 1:**
-
-Windows CMD:
-
-```cmd
-set PORT=8000 && node index.js
-```
-
-macOS / Linux / Git Bash:
-
-```bash
-PORT=8000 node index.js
-```
-
-**Terminal 2:**
-
-Windows CMD:
-
-```cmd
-set PORT=8001 && node index.js
-```
-
-macOS / Linux / Git Bash:
-
-```bash
-PORT=8001 node index.js
-```
-
-Open both addresses:
-
-- http://localhost:8000
-- http://localhost:8001
-
-Interact with checkboxes in either browser and observe the real-time synchronization.
-
-## Key Concepts Learned
-
-This project explores several important backend development concepts:
-
-- WebSockets and real-time communication.
-- Socket.IO event-based communication.
-- Redis as shared application state storage.
-- Redis Pub/Sub for inter-server messaging.
-- Multiple Node.js server instances.
-- Client-server communication.
-- Docker-based infrastructure.
-- Separation of persistence and real-time event broadcasting.
+**Note:** The current rate limit is connection-based, not user-based. Different browser tabs have independent Socket.IO IDs and therefore independent cooldowns.
 
 ## Future Improvements
 
-- Handle concurrent checkbox updates safely.
-- Improve input validation and error handling.
-- Introduce automated backend tests.
-- Optimize state storage for a larger number of checkboxes.
-- Add deployment support.
-- Implement horizontal scaling behind a load balancer.
-
-## Purpose
-
-This project was built as a hands-on exploration of WebSockets, Redis, and distributed backend communication.
-
-The primary goal is to understand how multiple backend instances can coordinate and maintain a shared application state while serving multiple connected clients.
+- Replace connection-based identification with authenticated user-based rate limiting.
+- Implement more advanced rate-limiting algorithms.
+- Improve concurrent checkbox state updates using atomic Redis operations.
+- Expand the checkbox grid towards the million-checkbox target.
+- Add authentication and authorization.
+- Add monitoring and performance testing.

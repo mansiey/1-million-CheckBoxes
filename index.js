@@ -51,7 +51,7 @@ async function main() {
             const lastOperationTime = await redis.get(key);
             if (lastOperationTime) {
                 const timePassed = Date.now() - lastOperationTime;
-                if (timePassed < 5 * 1000) {
+                if (timePassed < 2 * 1000) {
                     socket.emit("server:error", {
                         error: 'Too many requests, Please wait!',
                         index: data.index,
