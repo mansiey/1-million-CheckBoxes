@@ -14,6 +14,16 @@
 
     <div id="container"></div>
 
+    <div id="rateLimitAlert" class="rate-limit-alert">
+        <span class="alert-icon">⚠</span>
+        <div>
+            <strong>Slow down!</strong>
+            <p>Too many requests. Please wait 2 seconds.</p>
+        </div>
+    </div>
+
+
+
     <!-- <script src="/socket.io/socket.io.js"></script> -->
     <script src="https://cdn.socket.io/4.8.1/socket.io.min.js"></script>
     <script>
@@ -22,6 +32,28 @@
 
         const container = document.getElementById('container');
         const CHECKBOX_COUNT = 100;
+
+        //show the error for crossing the limit
+        const rateLimitAlert = document.getElementById("rateLimitAlert");
+        let alertTimeout;
+
+        socket.on("server:error", (data) => {
+            const { index, previousState } = data;
+
+            //during the rate limit if the box is changed, keep it in it's prevoius state
+            const input = document.getElementById(`CheckBox-${index}`);
+            if (input) {
+                input.checked = previousState;
+            }
+            rateLimitAlert.classList.add("show");
+
+            clearTimeout(alertTimeout);
+            setTimeout(() => {
+                rateLimitAlert.classList.remove("show");
+            }, 2500);
+
+            const errorMessage = data.error;
+        })
 
         socket.on('server: CheckBox: Change', (data) => {
             console.log('Socket Server Event', data);
@@ -49,14 +81,25 @@
                     input.addEventListener('change', (event) => {
                         const checked = event.target.checked;
                         console.log('CheckBox Changed', { index, checked });
-                        socket.emit('client: CheckBox: Change', { index, checked });
+                        socket.emit('client: CheckBox: Change', {
+                            index,
+                            checked,
+                            previousState: !checked
+                        });
                     });
 
                     container.appendChild(input);
                 })
             }
         })
+
+
+        
+        
     </script>
+
+    
+
 </body>
 
 </html>
