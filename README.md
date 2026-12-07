@@ -1,0 +1,226 @@
+# Million Checkboxes
+
+A real-time collaborative checkbox application built with Node.js, Express, Socket.IO, and Redis.
+
+The application allows multiple users to interact with shared checkboxes in real time. Changes made by one user are synchronized across multiple browser clients and backend server instances using WebSockets and Redis Pub/Sub.
+
+## Features
+
+- **Real-time Updates:** Checkbox changes are instantly broadcast to connected clients using Socket.IO.
+- **Shared State Persistence:** Redis stores the checkbox state so that newly started server instances can retrieve existing data.
+- **Multi-Server Synchronization:** Redis Pub/Sub enables multiple Node.js server instances to communicate and synchronize updates.
+- **Dynamic Checkbox Rendering:** Checkbox elements are generated dynamically based on the state received from the backend.
+- **Scalable Architecture:** Separates client-server communication from inter-server communication.
+
+## Tech Stack
+
+| Technology | Purpose |
+|---|---|
+| Node.js | JavaScript runtime for the backend |
+| Express.js | HTTP server and API endpoints |
+| Socket.IO | Real-time bidirectional communication |
+| Redis / Valkey | Shared state storage |
+| Redis Pub/Sub | Communication between backend instances |
+| ioredis | Redis client for Node.js |
+| Docker | Running the Redis-compatible service |
+| HTML, CSS, JavaScript | Frontend |
+
+## Architecture
+
+The application uses two communication layers:
+
+1. **Socket.IO:** Handles real-time communication between browsers and their connected backend server.
+2. **Redis Pub/Sub:** Handles communication between multiple backend server instances.
+
+Redis also acts as the shared storage layer for checkbox state.
+
+### System Architecture
+
+```text
+                  Browser Clients
+                 /              \
+                /                \
+          Socket.IO           Socket.IO
+              |                   |
+              v                   v
+        Node Server 1        Node Server 2
+              |                   |
+              +---------+---------+
+                        |
+                  Redis / Valkey
+                        |
+             +----------+----------+
+             |                     |
+        State Storage         Redis Pub/Sub
+```
+
+### How It Works
+
+**1. Initial Connection**
+
+- A browser connects to a Node.js server using Socket.IO.
+- The frontend requests the existing checkbox state through the `/checkboxes` API.
+- The backend retrieves the saved state from Redis.
+- The frontend dynamically renders the checkboxes.
+
+**2. Checkbox Update**
+
+When a user changes a checkbox:
+
+- The frontend emits a Socket.IO event containing the checkbox index and its new value.
+- The backend retrieves the existing checkbox state from Redis.
+- It updates the corresponding checkbox value.
+- The updated state is saved back to Redis.
+- The backend publishes the checkbox change through Redis Pub/Sub.
+
+**3. Real-Time Synchronization**
+
+- All subscribed backend instances receive the published Redis message.
+- Each backend instance broadcasts the update to its connected browser clients using Socket.IO.
+- Connected browsers update the corresponding checkbox without refreshing the page.
+
+**4. New Server Instance**
+
+When a new backend instance starts:
+
+- It connects to the same Redis instance.
+- It subscribes to the Redis Pub/Sub channel.
+- When a browser connects, the backend retrieves the existing checkbox state from Redis.
+- The frontend renders the existing state instead of starting with empty checkboxes.
+
+## Project Structure
+
+```text
+million-checkboxes/
+│
+├── public/
+│   ├── index.html
+│   └── style.css
+│
+├── index.js
+├── redis-connection.js
+├── docker-compose.yml
+├── package.json
+├── package-lock.json
+└── README.md
+```
+
+## Getting Started
+
+### Prerequisites
+
+Make sure you have the following installed:
+
+- Node.js
+- npm
+- Docker Desktop
+- Git
+
+### 1. Clone the Repository
+
+```bash
+git clone <your-repository-url>
+```
+
+Navigate into the project directory:
+
+```bash
+cd million-checkboxes
+```
+
+### 2. Install Dependencies
+
+```bash
+npm install
+```
+
+### 3. Start Redis / Valkey
+
+Start the Redis-compatible service using Docker Compose:
+
+```bash
+docker compose up -d
+```
+
+Make sure the service is accessible on port `6379`.
+
+### 4. Start the Backend Server
+
+```bash
+node index.js
+```
+
+By default, the application runs on port `8000`.
+
+Open:
+
+```text
+http://localhost:8000
+```
+
+### 5. Run Multiple Server Instances
+
+To test synchronization across multiple backend instances, open separate terminals.
+
+**Terminal 1:**
+
+Windows CMD:
+
+```cmd
+set PORT=8000 && node index.js
+```
+
+macOS / Linux / Git Bash:
+
+```bash
+PORT=8000 node index.js
+```
+
+**Terminal 2:**
+
+Windows CMD:
+
+```cmd
+set PORT=8001 && node index.js
+```
+
+macOS / Linux / Git Bash:
+
+```bash
+PORT=8001 node index.js
+```
+
+Open both addresses:
+
+- http://localhost:8000
+- http://localhost:8001
+
+Interact with checkboxes in either browser and observe the real-time synchronization.
+
+## Key Concepts Learned
+
+This project explores several important backend development concepts:
+
+- WebSockets and real-time communication.
+- Socket.IO event-based communication.
+- Redis as shared application state storage.
+- Redis Pub/Sub for inter-server messaging.
+- Multiple Node.js server instances.
+- Client-server communication.
+- Docker-based infrastructure.
+- Separation of persistence and real-time event broadcasting.
+
+## Future Improvements
+
+- Handle concurrent checkbox updates safely.
+- Improve input validation and error handling.
+- Introduce automated backend tests.
+- Optimize state storage for a larger number of checkboxes.
+- Add deployment support.
+- Implement horizontal scaling behind a load balancer.
+
+## Purpose
+
+This project was built as a hands-on exploration of WebSockets, Redis, and distributed backend communication.
+
+The primary goal is to understand how multiple backend instances can coordinate and maintain a shared application state while serving multiple connected clients.
