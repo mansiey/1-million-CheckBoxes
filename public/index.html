@@ -31,7 +31,8 @@
         const socket = io();
 
         const container = document.getElementById('container');
-        const CHECKBOX_COUNT = 100;
+        // const CHECKBOX_COUNT = 1000000;  --> no need now since we are generating boxes using /checkboxes route
+    
 
         //show the error for crossing the limit
         const rateLimitAlert = document.getElementById("rateLimitAlert");

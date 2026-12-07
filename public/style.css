@@ -53,8 +53,8 @@ input[type="checkbox"] {
     appearance: none;
     -webkit-appearance: none;
 
-    width: 22px;
-    height: 22px;
+    width: 30px;
+    height: 30px;
 
     border: 2px solid wheat;
     border-radius: 5px;
