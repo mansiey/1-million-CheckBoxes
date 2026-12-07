@@ -25,8 +25,9 @@ async function main() {
     await subscriber.subscribe("internal-server: CheckBox: Change");
     subscriber.on("message", (channel, data) => {
         if (channel === "internal-server: CheckBox: Change") {
+            console.log("Redis message Recieved", {channel, data});
             const { index, checked } = JSON.parse(data);
-            state.CheckBoxes[index] = checked;
+            
             io.emit('server: CheckBox: Change', {index, checked});
         }
     });
@@ -42,19 +43,18 @@ async function main() {
 
 
             //first set the data in redis
-            const existingState = await redis.get('CHECKBOX_STATE_KEY');
+            const existingState = await redis.get(CHECKBOX_STATE_KEY);
+            let remoteData;
             if(existingState) {
-                const remoteData = JSON.parse(existingState);
-                remoteData[index] = data.checked;
-                redis.set('CHECKBOX_STATE_KEY', JSON,stringify(data));
+                remoteData = JSON.parse(existingState);
             } else {
-                redis.set('CHECKBOX_STATE_KEY', JSON,stringify(new Array(CHECKBOX_SIZE).fill(false)));
+                remoteData = new Array(CHECKBOX_SIZE).fill(false);
             }
+
+            remoteData[data.index] = data.checked;
+            await redis.set(CHECKBOX_STATE_KEY, JSON.stringify(remoteData));      //save the current state of the game
             
-
-
-
-            //now instead of emitting the data to the user i want to publish it to the redis
+            //now instead of emitting the data to the user i want to publish it to the redis --> announce to all the browsers
             await publisher.publish(
                 "internal-server: CheckBox: Change",
                 JSON.stringify(data),
@@ -70,8 +70,15 @@ async function main() {
         });
     });
 
-    app.get("/checkboxes", (req, res) => {
-        return res.json({ CheckBoxes: state.CheckBoxes });
+    app.get("/checkboxes", async (req, res) => {
+        const existingState = await redis.get(CHECKBOX_STATE_KEY);
+            if(existingState) {
+                const remoteData = JSON.parse(existingState);
+                return res.json({ CheckBoxes: remoteData });
+                
+            } else {
+                return res.json({ CheckBoxes: new Array(CHECKBOX_SIZE).fill(false) });
+            }
     });
 
     server.listen(PORT, () => {
